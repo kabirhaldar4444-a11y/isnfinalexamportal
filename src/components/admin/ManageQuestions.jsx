@@ -24,13 +24,17 @@ const ManageQuestions = ({ exam, onBack }) => {
 
   const fetchQuestions = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('questions')
-      .select('*')
-      .eq('exam_id', exam.id)
-      .order('created_at', { ascending: true });
-    
-    if (data) setQuestions(data);
+    try {
+      const { data, error } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('exam_id', exam.id)
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      setQuestions(data || []);
+    } catch (error) {
+      console.error('Error fetching questions:', error);
+    }
     setLoading(false);
   };
 
@@ -41,17 +45,19 @@ const ManageQuestions = ({ exam, onBack }) => {
       return;
     }
 
-    const { error } = await supabase
-      .from('questions')
-      .insert([{
-        exam_id: exam.id,
-        question_text: newQuestion.question_text,
-        options: newQuestion.options,
-        correct_option: parseInt(newQuestion.correct_option),
-        explanation: newQuestion.explanation
-      }]);
+    try {
+      const { error } = await supabase
+        .from('questions')
+        .insert([{
+          exam_id: exam.id,
+          question_text: newQuestion.question_text,
+          options: newQuestion.options,
+          correct_option: parseInt(newQuestion.correct_option),
+          explanation: newQuestion.explanation
+        }]);
 
-    if (!error) {
+      if (error) throw error;
+
       setNewQuestion({
         question_text: '',
         options: ['', '', '', ''],
@@ -59,7 +65,7 @@ const ManageQuestions = ({ exam, onBack }) => {
         explanation: ''
       });
       fetchQuestions();
-    } else {
+    } catch (error) {
       toast('Error adding question: ' + error.message, 'error');
     }
   };
@@ -72,8 +78,16 @@ const ManageQuestions = ({ exam, onBack }) => {
       confirmText: 'Delete'
     });
     if (!isConfirmed) return;
-    const { error } = await supabase.from('questions').delete().eq('id', id);
-    if (!error) fetchQuestions();
+    try {
+      const { error } = await supabase
+        .from('questions')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+      fetchQuestions();
+    } catch (error) {
+      toast('Error deleting question: ' + error.message, 'error');
+    }
   };
 
   const handleExcelUpload = async (e) => {
@@ -171,7 +185,9 @@ const ManageQuestions = ({ exam, onBack }) => {
         throw new Error('No valid questions identified. Check your keys (question, options, etc).');
       }
 
-      const { error } = await supabase.from('questions').insert(formattedQuestions);
+      const { error } = await supabase
+        .from('questions')
+        .insert(formattedQuestions);
       if (error) throw error;
 
       toast(`Success! Injected ${formattedQuestions.length} units into the database.`, 'success');
@@ -296,7 +312,9 @@ const ManageQuestions = ({ exam, onBack }) => {
       }).filter(q => q !== null);
 
       if (questionsToInsert.length > 0) {
-        const { error } = await supabase.from('questions').insert(questionsToInsert);
+        const { error } = await supabase
+          .from('questions')
+          .insert(questionsToInsert);
         if (error) throw error;
         toast(`Imported ${successCount} questions.${skipCount > 0 ? ` Skipped ${skipCount} invalid rows.` : ''}`, 'success');
         fetchQuestions();

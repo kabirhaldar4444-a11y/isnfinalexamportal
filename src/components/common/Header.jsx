@@ -20,7 +20,7 @@ const Header = ({ isAdmin, isCandidate, onLogout, isExamActive, onSubmitExam }) 
           {/* Left Section: Logo */}
           <div className="flex-1 flex justify-start">
             <Link to="/" className="flex items-center group transition-transform duration-300 hover:scale-[1.02]">
-              <img src="/logo_full.png" alt="isuccessnode" className="h-8 object-contain" />
+              <img src="/logo_full.png" alt="iSuccessNode" className="h-8 object-contain" />
             </Link>
           </div>
 

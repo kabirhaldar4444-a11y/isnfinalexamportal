@@ -10,6 +10,7 @@ import Users from './pages/admin/Users';
 import CreateUser from './components/admin/CreateUser';
 import EditUser from './components/admin/EditUser';
 import CompleteProfile from './pages/candidate/CompleteProfile';
+import Recovery from './pages/Recovery';
 import supabase from './utils/supabase';
 import { useToast } from './components/common/AlertProvider';
 import './index.css';
@@ -24,31 +25,29 @@ function App() {
   const location = useLocation();
   const toast = useToast();
 
-  const validateUser = async () => {
+  const validateUser = async (supabaseUser) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
+      if (!supabaseUser) {
         setUser(null);
         setProfile(null);
         setLoading(false);
         return;
       }
 
-      const { data: profile, error } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', user.id)
-        .maybeSingle();
+        .eq('id', supabaseUser.id)
+        .single();
 
-      if (error || !profile) {
-        console.error('Session validation failed:', error);
-        await supabase.auth.signOut();
+      if (error || !data) {
+        console.error('Session validation failed: profile not found', error);
+        await supabase.auth.signOut({ scope: 'local' });
         setUser(null);
         setProfile(null);
       } else {
-        setUser(user);
-        setProfile(profile);
+        setUser(supabaseUser);
+        setProfile(data);
       }
     } catch (err) {
       console.error('Auth Guard Exception:', err);
@@ -58,27 +57,57 @@ function App() {
   };
 
   useEffect(() => {
-    validateUser();
+    // 1. Get initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      validateUser(session?.user ?? null);
+    });
+
+    // 2. Listen to auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        validateUser(session?.user ?? null);
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setProfile(null);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
 
     // REALTIME: Listen for profile changes (exam allotment, role changes, etc.)
-    const profileSubscription = supabase
-      .channel('profile-updates')
-      .on('postgres_changes', { 
-        event: 'UPDATE', 
-        schema: 'public', 
-        table: 'profiles',
-        filter: `id=eq.${user?.id}`
-      }, (payload) => {
-        setProfile(payload.new);
-      })
+    const channel = supabase
+      .channel(`profile:${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${user.id}`
+        },
+        (payload) => {
+          if (payload.new) {
+            setProfile(payload.new);
+          }
+        }
+      )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(profileSubscription);
+      supabase.removeChannel(channel);
     };
   }, [user?.id]);
 
-  const checkAuth = () => validateUser();
+  const checkAuth = async () => {
+    const { data: { user: currentUser } } = await supabase.auth.getUser();
+    if (currentUser) {
+      validateUser(currentUser);
+    }
+  };
 
   useEffect(() => {
     if (user) fetchExams();
@@ -90,8 +119,8 @@ function App() {
         .from('exams')
         .select('*')
         .order('created_at', { ascending: false });
-      if (data) setExams(data);
-      if (error) console.error('Fetch Exams Error:', error);
+      if (error) throw error;
+      setExams(data || []);
     } catch (err) {
       console.error('Fetch Exams Exception:', err);
     }
@@ -99,21 +128,15 @@ function App() {
 
   const addExam = async (newExam) => {
     try {
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('exams')
-        .insert([newExam])
-        .select();
-      
-      if (error) {
-        console.error('Add Exam Error:', error);
-        toast(`Error creating exam: ${error.message}`, 'error');
-        return;
-      }
-
-      if (data) {
-        toast('Exam created successfully', 'success');
-        fetchExams();
-      }
+        .insert([{
+          title: newExam.title,
+          duration: newExam.duration
+        }]);
+      if (error) throw error;
+      toast('Exam created successfully', 'success');
+      fetchExams();
     } catch (err) {
       console.error('Add Exam Exception:', err);
       toast('Failed to reach the database. Please try again.', 'error');
@@ -122,21 +145,26 @@ function App() {
 
   const deleteExam = async (id) => {
     try {
-      const { error } = await supabase.from('exams').delete().eq('id', id);
-      if (error) {
-        toast(`Error deleting exam: ${error.message}`, 'error');
-      } else {
-        toast('Exam deleted successfully', 'success');
-        fetchExams();
-      }
+      const { error } = await supabase
+        .from('exams')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+      toast('Exam deleted successfully', 'success');
+      fetchExams();
     } catch (err) {
       console.error('Delete Exam Exception:', err);
-      toast('Failed to delete exam. Connection issue.', 'error');
+      const isForeignKeyError = err.message?.includes('foreign key') || err.details?.includes('referenced');
+      if (isForeignKeyError) {
+        toast('Cannot delete exam: it has active student submissions. Apply FIX_EXAM_DELETION.sql in Supabase to enable cascading deletes.', 'error');
+      } else {
+        toast(err.message || 'Failed to delete exam. Connection issue.', 'error');
+      }
     }
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     setUser(null);
     setProfile(null);
     navigate('/login');
@@ -198,7 +226,7 @@ function App() {
             profile?.role === 'candidate' ? (
               !profile?.profile_completed ? <Navigate to="/complete-profile" /> :
               activeExam ? (
-                <ExamPortal exam={activeExam} onFinish={() => setActiveExam(null)} submitSignal={submitSignal} />
+                <ExamPortal exam={activeExam} onFinish={() => setActiveExam(null)} submitSignal={submitSignal} user={user} />
               ) : (
                 <CandidateDashboard exams={exams} onStartExam={setActiveExam} profile={profile} user={user} />
               )
@@ -221,6 +249,8 @@ function App() {
               profile?.profile_completed ? <Navigate to="/" /> : <CompleteProfile profile={profile} user={user} onComplete={checkAuth} />
             ) : <Navigate to="/login" />
           } />
+
+          <Route path="/recovery" element={<Recovery />} />
 
           <Route path="/profile" element={
             profile?.role === 'candidate' ? (

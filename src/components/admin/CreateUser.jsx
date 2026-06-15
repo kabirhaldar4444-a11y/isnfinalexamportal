@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import supabase from '../../utils/supabase';
 import { useToast } from '../common/AlertProvider';
+import supabase from '../../utils/supabase';
 
 const CreateUser = ({ user, profile, initialRole = 'candidate' }) => {
   const toast = useToast();
@@ -38,30 +38,21 @@ const CreateUser = ({ user, profile, initialRole = 'candidate' }) => {
     }
     
     try {
-      // Step 2: Intelligent Native Registration (No hacks)
-      const { createClient } = await import('@supabase/supabase-js');
-      
-      // Create a secondary client that DOES NOT save session data (Admin stays logged in)
-      const supabaseAdmin = createClient(
-        import.meta.env.VITE_SUPABASE_URL,
-        import.meta.env.VITE_SUPABASE_ANON_KEY,
-        { auth: { persistSession: false } }
-      );
-
-      const { data, error: createError } = await supabaseAdmin.auth.signUp({
-        email: emailToCreate,
-        password: passwordToCreate,
-        options: {
-          data: {
-            full_name: nameToCreate,
-            role: role
-          }
-        }
+      const { data: newUserId, error: rpcError } = await supabase.rpc('admin_create_candidate', {
+        candidate_email: emailToCreate,
+        candidate_password: passwordToCreate,
+        candidate_name: nameToCreate
       });
 
-      if (createError) {
-        console.error('Failed to register user:', createError);
-        throw new Error(createError.message || "Failed to create user account.");
+      if (rpcError) throw rpcError;
+
+      if (role === 'admin' && newUserId) {
+        const { error: updateError } = await supabase
+          .from('profiles')
+          .update({ role: 'admin', profile_completed: true })
+          .eq('id', newUserId);
+          
+        if (updateError) throw updateError;
       }
 
       toast(`${role === 'admin' ? 'Administrative' : 'Candidate'} account created successfully!`, 'success');
@@ -69,7 +60,8 @@ const CreateUser = ({ user, profile, initialRole = 'candidate' }) => {
       setCandidatePassword('');
       setCandidateName('');
     } catch (err) {
-      toast(err.message, 'error');
+      console.error('Failed to create user:', err);
+      toast(err.message || "Failed to create user account.", 'error');
     } finally {
       setIsCreating(false);
     }

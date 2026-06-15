@@ -16,44 +16,30 @@ const CandidateLogin = ({ onLoginSuccess }) => {
     
     try {
       // STEP 1: Authenticate
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data: { user }, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password
       });
 
-      if (error) {
-        alert("Invalid email or password");
-        return;
+      if (authError || !user) {
+        throw new Error(authError?.message || 'Authentication failed');
       }
 
-      // STEP 2: WAIT (CRITICAL - DO NOT REMOVE)
-      await new Promise(res => setTimeout(res, 300));
-
-      // STEP 3: Get user (NOT session)
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
-        await supabase.auth.signOut();
-        alert("Authentication failed. Please try again.");
-        return;
-      }
-
-      // STEP 4: Fetch profile safely (NO .single())
+      // STEP 2: Fetch profile safely
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', user.id)
-        .maybeSingle();
+        .single();
 
-      // STEP 5: Validate profile
+      // STEP 3: Validate profile
       if (profileError || !profile) {
-        console.error('Profile fetch error:', profileError);
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: 'local' });
         alert("Account not found or access denied");
         return;
       }
 
-      // STEP 6: Redirect
+      // STEP 4: Redirect
       if (profile.role === 'candidate') {
         await onLoginSuccess();
         navigate('/');
@@ -62,12 +48,12 @@ const CandidateLogin = ({ onLoginSuccess }) => {
         await onLoginSuccess();
         navigate('/admin');
       } else {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: 'local' });
         alert("Access restricted: Invalid account role.");
       }
     } catch (err) {
       console.error('Final Candidate Login Error:', err);
-      alert("Login failed. Please try again.");
+      alert(err.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }

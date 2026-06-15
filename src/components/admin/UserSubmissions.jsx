@@ -28,33 +28,34 @@ const SubmissionCard = ({ sub, viewDetails, handleToggleRelease, fetchSubmission
     if (validScore > maxScore) validScore = maxScore;
 
     setIsSyncing(true);
-    const { error } = await supabase
-      .from('submissions')
-      .update({ admin_score_override: validScore })
-      .eq('id', sub.id);
-      
-    if (error) {
-      toast(error.message, 'error');
-      setLocalScore(currentSavedScore);
-    } else {
+    try {
+      const { error } = await supabase
+        .from('submissions')
+        .update({ admin_score_override: validScore })
+        .eq('id', sub.id);
+      if (error) throw error;
       setLocalScore(validScore);
       await fetchSubmissions(); 
       toast('Score updated successfully', 'success');
+    } catch (error) {
+      toast(error.message, 'error');
+      setLocalScore(currentSavedScore);
     }
     setIsSyncing(false);
   };
 
   const resetToSystemDefault = async () => {
     setIsSyncing(true);
-    const { error } = await supabase
-      .from('submissions')
-      .update({ admin_score_override: null })
-      .eq('id', sub.id);
-    if (!error) {
-       await fetchSubmissions();
-       toast('Score reverted to system calculation', 'success');
-    } else {
-       toast(error.message, 'error');
+    try {
+      const { error } = await supabase
+        .from('submissions')
+        .update({ admin_score_override: null })
+        .eq('id', sub.id);
+      if (error) throw error;
+      await fetchSubmissions();
+      toast('Score reverted to system calculation', 'success');
+    } catch (error) {
+      toast(error.message, 'error');
     }
     setIsSyncing(false);
   };
@@ -219,11 +220,16 @@ const UserSubmissions = ({ userId, allottedExamIds = [] }) => {
   }, [allottedExamIds]);
 
   const fetchSubmissions = async () => {
-    const { data } = await supabase
-      .from('submissions')
-      .select('*, exams(title)')
-      .eq('user_id', userId);
-    if (data) setSubmissions(data);
+    try {
+      const { data, error } = await supabase
+        .from('submissions')
+        .select('*, exams(title)')
+        .eq('user_id', userId);
+      if (error) throw error;
+      setSubmissions(data || []);
+    } catch (error) {
+      console.error('Error fetching submissions:', error);
+    }
     setLoading(false);
   };
 
@@ -232,20 +238,29 @@ const UserSubmissions = ({ userId, allottedExamIds = [] }) => {
       setAllottedExams([]);
       return;
     }
-    const { data } = await supabase
-      .from('exams')
-      .select('id, title')
-      .in('id', allottedExamIds);
-    if (data) setAllottedExams(data);
+    try {
+      const { data, error } = await supabase
+        .from('exams')
+        .select('id, title')
+        .in('id', allottedExamIds);
+      if (error) throw error;
+      setAllottedExams(data || []);
+    } catch (error) {
+      console.error('Error fetching allotted exams:', error);
+    }
   };
 
   const handleToggleRelease = async (id, currentStatus) => {
-    const { error } = await supabase
-      .from('submissions')
-      .update({ is_released: !currentStatus })
-      .eq('id', id);
-    if (!error) fetchSubmissions();
-    else toast(error.message, 'error');
+    try {
+      const { error } = await supabase
+        .from('submissions')
+        .update({ is_released: !currentStatus })
+        .eq('id', id);
+      if (error) throw error;
+      fetchSubmissions();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
   };
 
   const [selectedSubmission, setSelectedSubmission] = useState(null);
@@ -255,13 +270,17 @@ const UserSubmissions = ({ userId, allottedExamIds = [] }) => {
   const viewDetails = async (sub) => {
     setSelectedSubmission(sub);
     setDetailsLoading(true);
-    const { data, error } = await supabase
-      .from('questions')
-      .select('*')
-      .eq('exam_id', sub.exam_id)
-      .order('created_at', { ascending: true });
-    
-    if (data) setSubmissionQuestions(data);
+    try {
+      const { data, error } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('exam_id', sub.exam_id)
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      setSubmissionQuestions(data || []);
+    } catch (error) {
+      console.error('Error viewing details:', error);
+    }
     setDetailsLoading(false);
   };
 

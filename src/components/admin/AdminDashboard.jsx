@@ -1,15 +1,28 @@
 import React, { useState } from 'react';
-import supabase from '../../utils/supabase';
 import CreateUser from './CreateUser';
 import ManageQuestions from './ManageQuestions';
+import { useConfirm } from '../common/AlertProvider';
 
 const AdminDashboard = ({ user, profile, exams, addExam, deleteExam, onRefresh }) => {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('exams');
   const isSuperAdmin = user?.email === 'info@isuccessnode.com';
   const [newTitle, setNewTitle] = useState('');
   const [newDuration, setNewDuration] = useState('');
   const [selectedExam, setSelectedExam] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleDeleteExam = async (exam) => {
+    const isConfirmed = await confirm({
+      title: 'Delete Exam',
+      message: `Are you sure you want to delete "${exam.title}"? This will permanently delete all questions and submissions associated with it. This action cannot be undone.`,
+      type: 'error',
+      confirmText: 'Delete'
+    });
+    if (isConfirmed) {
+      await deleteExam(exam.id);
+    }
+  };
 
   const filteredExams = exams.filter(e => 
     e.title.toLowerCase().includes(searchQuery.toLowerCase())
@@ -184,8 +197,8 @@ const AdminDashboard = ({ user, profile, exams, addExam, deleteExam, onRefresh }
                             <span>Manage Questions</span>
                             <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M11.25 4.5l7.5 7.5-7.5 7.5M4.5 20.25l7.5-7.5-7.5-7.5" /></svg>
                           </button>
-                          <button
-                            onClick={() => deleteExam(exam.id)}
+                           <button
+                            onClick={() => handleDeleteExam(exam)}
                             className="w-full bg-white text-rose-500 border border-rose-50 font-bold text-[10px] uppercase tracking-[0.2em] py-3.5 rounded-2xl hover:bg-rose-50 hover:border-rose-100 transition-all duration-300 flex items-center justify-center gap-2"
                           >
                             <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>

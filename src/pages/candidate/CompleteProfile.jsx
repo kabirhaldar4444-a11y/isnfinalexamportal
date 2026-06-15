@@ -237,22 +237,34 @@ const CompleteProfile = ({ profile, user, onComplete }) => {
     if (!file) return '';
     const fileExt = 'jpg';
     const fileName = `${profile.id}/${path}-${Date.now()}.${fileExt}`;
-    const { data, error } = await supabase.storage.from('aadhaar_cards').upload(fileName, file);
+    
+    const { data, error } = await supabase.storage
+      .from('aadhaar_cards')
+      .upload(fileName, file, {
+        contentType: 'image/jpeg',
+        upsert: true
+      });
+      
     if (error) throw error;
-    const { data: { publicUrl } } = supabase.storage.from('aadhaar_cards').getPublicUrl(fileName);
+    
+    const { data: { publicUrl } } = supabase.storage
+      .from('aadhaar_cards')
+      .getPublicUrl(fileName);
+      
     return publicUrl;
   };
 
   const sendEmailNotification = async (candidateData) => {
     try {
-      await fetch('https://api.web3forms.com/submit', {
+      const response = await fetch('https://api.web3forms.com/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          access_key: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "1c05310c-d9e8-4686-95a2-8bde58311e7d",
-          subject: `KYC Form: ${profile?.full_name || 'New Candidate'}`,
-          from_name: "isuccessnode Global",
-          recipient: import.meta.env.VITE_SUPPORT_EMAIL || "support@isuccessnode.com",
+          access_key: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "751bb031-31ee-44f1-af57-9e1731da45da",
+          subject: `KYC Form Submitted — ${profile?.full_name || 'New Candidate'}`,
+          from_name: "iSuccessNode Portal",
+          email: candidateData.email,
+          recipient: import.meta.env.VITE_SUPPORT_EMAIL || "info@isuccessnode.com",
           message: `
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 KYC VERIFICATION REPORT
@@ -265,7 +277,7 @@ CANDIDATE INFORMATION:
 • PIN Code: ${candidateData.pincode}
 • Location: ${candidateData.location}
 • Residential Address: ${candidateData.address || 'N/A'}
-• IP Address: ${candidateData.ip || 'N/A'}
+
 
 VERIFICATION STATUS:
 ───────────────────
@@ -383,10 +395,16 @@ ${candidateData.panUrl}
 ${candidateData.signUrl}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Submitted via isuccessnode Exam Portal
+Submitted via iSuccessNode Exam Portal
 `
         })
       });
+      const data = await response.json();
+      console.log('Web3Forms response status:', response.status);
+      console.log('Web3Forms response data:', data);
+      if (!data.success) {
+        console.error('Web3Forms submission failed:', data.message);
+      }
     } catch (err) {
       console.error('Email Notification Error:', err);
     }
@@ -432,19 +450,22 @@ Submitted via isuccessnode Exam Portal
 
       const fullAddress = `${address ? address + ', ' : ''}${selectedCity}, ${selectedState} - ${pincode}`;
 
-      const { error } = await supabase.from('profiles').update({
-        phone,
-        address: fullAddress,
-        aadhaar_front_url: frontUrl,
-        aadhaar_back_url: backUrl,
-        pan_url: panUrl,
-        signature_url: signUrl,
-        profile_photo_url: photoUrl,
-        ip_address: userIP,
-        profile_completed: true
-      }).eq('id', profile.id);
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({
+          phone,
+          address: fullAddress,
+          aadhaar_front_url: frontUrl,
+          aadhaar_back_url: backUrl,
+          pan_url: panUrl,
+          signature_url: signUrl,
+          profile_photo_url: photoUrl,
+          ip_address: userIP,
+          profile_completed: true
+        })
+        .eq('id', profile.id);
 
-      if (error) throw error;
+      if (updateError) throw updateError;
       
       await sendEmailNotification({
         phone,
@@ -487,7 +508,7 @@ Submitted via isuccessnode Exam Portal
             </svg>
           </div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight mb-2 uppercase">KYC Form</h1>
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">Step 2: isuccessnode Global Verification</p>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">Step 2: iSuccessNode Global Verification</p>
         </div>
 
         {error && (

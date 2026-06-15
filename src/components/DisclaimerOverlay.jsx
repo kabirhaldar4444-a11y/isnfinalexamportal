@@ -23,7 +23,7 @@ const DisclaimerOverlay = ({ user, profile }) => {
   const userId = user?.id || profile?.id;
   const isSessionAccepted = sessionStorage.getItem(`disclaimer_accepted_${userId}`);
 
-  if ((profile?.disclaimer_accepted === true && profile?.profile_completed === true) || isSessionAccepted) {
+  if (profile?.disclaimer_accepted === true || isSessionAccepted) {
     return null; 
   }
 
@@ -35,6 +35,7 @@ const DisclaimerOverlay = ({ user, profile }) => {
         .from('profiles')
         .update({ disclaimer_accepted: true })
         .eq('id', userId);
+
       if (error) throw error;
 
       sessionStorage.setItem(`disclaimer_accepted_${userId}`, 'true');
@@ -344,7 +345,7 @@ const DisclaimerOverlay = ({ user, profile }) => {
 
                 <div className="p-6 bg-slate-100/50 rounded-3xl border border-slate-200/50">
                    <h5 className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Policy Updates</h5>
-                   <p className="text-[11px] text-slate-500 font-medium leading-relaxed">I Successnode OPC Pvt Ltd and PayG, reserves the right to update or modify this Privacy Policy at any time without prior notice. The revised version will be posted on our website with an updated effective date.</p>
+                   <p className="text-[11px] text-slate-500 font-medium leading-relaxed">iSuccessNode OPC Pvt Ltd and PayG, reserves the right to update or modify this Privacy Policy at any time without prior notice. The revised version will be posted on our website with an updated effective date.</p>
                 </div>
               </div>
             </section>
@@ -365,7 +366,7 @@ const DisclaimerOverlay = ({ user, profile }) => {
                 <svg className={`absolute left-1 top-1 w-4 h-4 text-white pointer-events-none transition-transform duration-300 ${disclaimerCheckbox ? 'scale-100' : 'scale-0'}`} fill="none" stroke="currentColor" strokeWidth="4" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
               </div>
               <span className="text-[10px] font-black text-slate-400 group-hover:text-slate-900 transition-colors leading-relaxed uppercase tracking-tight">
-                I have read and unequivocally agree to the <span className="text-slate-900 underline underline-offset-4 decoration-2">isuccessnode TERMS & CONDITIONS</span> and all associated identity protocols.
+                I have read and unequivocally agree to the <span className="text-slate-900 underline underline-offset-4 decoration-2">iSuccessNode TERMS & CONDITIONS</span> and all associated identity protocols.
               </span>
             </label>
 

@@ -11,33 +11,42 @@ const CandidateDashboard = ({ exams, onStartExam, profile, user }) => {
     if (profile?.id) {
       fetchSubmissions();
 
-      const subSubscription = supabase
-        .channel('submission-updates')
-        .on('postgres_changes', { 
-          event: '*', 
-          schema: 'public', 
-          table: 'submissions',
-          filter: `user_id=eq.${profile.id}`
-        }, () => {
-          fetchSubmissions();
-        })
+      const channel = supabase
+        .channel('public:submissions')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'submissions',
+            filter: `user_id=eq.${profile.id}`
+          },
+          () => {
+            fetchSubmissions();
+          }
+        )
         .subscribe();
 
       return () => {
-        supabase.removeChannel(subSubscription);
+        supabase.removeChannel(channel);
       };
     }
   }, [profile?.id]);
 
   const fetchSubmissions = async () => {
     setLoadingResults(true);
-    const { data, error } = await supabase
-      .from('submissions')
-      .select('*, exams(title)')
-      .eq('user_id', profile.id)
-      .order('created_at', { ascending: false });
-    
-    if (data) setSubmissions(data);
+    try {
+      const { data, error } = await supabase
+        .from('submissions')
+        .select('*, exams(title)')
+        .eq('user_id', profile.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setSubmissions(data || []);
+    } catch (error) {
+      console.error('Error fetching dashboard submissions:', error);
+    }
     setLoadingResults(false);
   };
 

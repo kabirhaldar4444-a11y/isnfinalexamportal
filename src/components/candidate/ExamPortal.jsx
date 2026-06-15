@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import supabase from '../../utils/supabase';
 import { useToast } from '../common/AlertProvider';
 
-const ExamPortal = ({ exam, onFinish, submitSignal }) => {
+const ExamPortal = ({ exam, onFinish, submitSignal, user }) => {
   const toast = useToast();
   const [questions, setQuestions] = useState([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -66,35 +66,34 @@ const ExamPortal = ({ exam, onFinish, submitSignal }) => {
 
   const fetchQuestions = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data: existingSub } = await supabase
+      const { data: subSnapshot, error: subError } = await supabase
         .from('submissions')
-        .select('id')
+        .select('*')
         .eq('user_id', user.id)
-        .eq('exam_id', exam.id)
-        .single();
+        .eq('exam_id', exam.id);
       
-      if (existingSub) {
+      if (subError) throw subError;
+
+      if (subSnapshot && subSnapshot.length > 0) {
         setIsSubmitted(true);
         setIsReEntry(true);
         setLoading(false);
         return;
       }
 
-      const { data, error } = await supabase
+      const { data: questionsList, error: qError } = await supabase
         .from('questions')
         .select('*')
         .eq('exam_id', exam.id);
+
+      if (qError) throw qError;
       
-      if (data && data.length > 0) {
-        setQuestions(data);
+      if (questionsList && questionsList.length > 0) {
+        setQuestions(questionsList);
       } else {
         setQuestions([]);
-        if (error) {
-          toast('Database access error: ' + error.message, 'error');
-        }
       }
     } catch (err) {
       console.error('Error in ExamPortal init:', err);
@@ -154,21 +153,23 @@ const ExamPortal = ({ exam, onFinish, submitSignal }) => {
     questions.forEach((q, idx) => {
       if (currentAnswers[idx] === q.correct_option) score += 5;
     });
-
-    const { data } = await supabase.auth.getUser();
-    const user = data?.user;
     
     if (user) {
-      const { error } = await supabase.from('submissions').insert([{
-        user_id: user.id,
-        exam_id: exam.id,
-        score: score,
-        total_questions: questions.length,
-        answers: currentAnswers,
-        is_released: false
-      }]);
+      try {
+        const { error } = await supabase
+          .from('submissions')
+          .insert([{
+            user_id: user.id,
+            exam_id: exam.id,
+            score: score,
+            total_questions: questions.length,
+            answers: currentAnswers,
+            is_released: false,
+            admin_score_override: null
+          }]);
 
-      if (error) {
+        if (error) throw error;
+      } catch (error) {
         toast('Error saving submission: ' + error.message, 'error');
         return;
       }

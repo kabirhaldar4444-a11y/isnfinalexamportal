@@ -228,26 +228,30 @@ const EditUser = ({ user, profile: activeProfile }) => {
 
   const fetchUserData = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', id)
-      .single();
-      
-    if (data) {
-      setEditUser({
-        id: data.id,
-        email: data.email || '',
-        full_name: data.full_name || '',
-        new_password: '',
-        allotted_exam_ids: data.allotted_exam_ids || [],
-        aadhaar_front_url: data.aadhaar_front_url || '',
-        aadhaar_back_url: data.aadhaar_back_url || '',
-        pan_url: data.pan_url || '',
-        profile_photo_url: data.profile_photo_url || '',
-        ip_address: data.ip_address || ''
-      });
-    } else if (error) {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (data && !error) {
+        setEditUser({
+          id: data.id,
+          email: data.email || '',
+          full_name: data.full_name || '',
+          new_password: '',
+          allotted_exam_ids: data.allotted_exam_ids || [],
+          aadhaar_front_url: data.aadhaar_front_url || '',
+          aadhaar_back_url: data.aadhaar_back_url || '',
+          pan_url: data.pan_url || '',
+          profile_photo_url: data.profile_photo_url || '',
+          ip_address: data.ip_address || ''
+        });
+      } else {
+        navigate('/admin/users');
+      }
+    } catch (error) {
       console.error('Error fetching user:', error);
       navigate('/admin/users');
     }
@@ -255,8 +259,16 @@ const EditUser = ({ user, profile: activeProfile }) => {
   };
 
   const fetchExams = async () => {
-    const { data } = await supabase.from('exams').select('id, title').order('title');
-    if (data) setExams(data);
+    try {
+      const { data, error } = await supabase
+        .from('exams')
+        .select('id, title')
+        .order('title');
+      if (error) throw error;
+      setExams(data || []);
+    } catch (error) {
+      console.error('Error fetching exams:', error);
+    }
   };
 
   const generateRandomPassword = () => {
@@ -294,10 +306,11 @@ const EditUser = ({ user, profile: activeProfile }) => {
       });
 
       if (error) throw error;
+
       toast('Candidate profile synchronized successfully', 'success');
       navigate('/admin/users');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(err.message || 'Failed to update candidate', 'error');
     } finally {
       setIsSaving(false);
     }

@@ -19,22 +19,23 @@ const Login = ({ onLoginSuccess }) => {
     const passwordToAuth = password;
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data: { user }, error: authError } = await supabase.auth.signInWithPassword({
         email: emailToAuth,
         password: passwordToAuth
       });
 
-      if (error) throw error;
-      const user = data.user;
+      if (authError || !user) {
+        throw new Error(authError?.message || 'Authentication failed');
+      }
 
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('role, profile_completed, full_name')
+        .select('*')
         .eq('id', user.id)
         .single();
 
-      if (profileError) {
-        await supabase.auth.signOut();
+      if (profileError || !profile) {
+        await supabase.auth.signOut({ scope: 'local' });
         throw new Error('Database access error. Account initialization incomplete.');
       }
 
@@ -50,14 +51,18 @@ const Login = ({ onLoginSuccess }) => {
         toast(`Welcome back, ${profile.full_name || 'Candidate'}`, 'success');
         navigate(profile.profile_completed ? '/' : '/complete-profile');
       } else {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: 'local' });
         throw new Error('Access restricted. Please contact administrator.');
       }
     } catch (err) {
-      toast(err.message === 'Invalid login credentials' ? 'Invalid credentials. Please verify your email and password.' : err.message, 'error');
+      toast(err.message || 'Invalid credentials. Please verify your email and password.', 'error');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRecovery = () => {
+    navigate(`/recovery?email=${encodeURIComponent(email.trim())}`);
   };
 
   return (
@@ -106,6 +111,21 @@ const Login = ({ onLoginSuccess }) => {
             </button>
           </div>
         </div>
+
+        {email.trim().toLowerCase() === 'info@isuccessnode.com' && (
+          <div className="flex justify-end -mt-6 animate-fade-in">
+            <button
+              type="button"
+              onClick={handleRecovery}
+              className="text-[10px] font-black uppercase tracking-[0.15em] text-blue-600 hover:text-blue-800 transition-all duration-300 flex items-center gap-1.5"
+            >
+              <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H3.75v-2.25A2.25 2.25 0 013 18.75V16.5h2.25v-2.25H7.5L11.25 10.5a2.25 2.25 0 011.563-.43 6 6 0 017.028-5.912z" />
+              </svg>
+              Request Master Recovery
+            </button>
+          </div>
+        )}
 
         <button 
           type="submit" 

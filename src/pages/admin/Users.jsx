@@ -31,23 +31,36 @@ const Users = ({ user, profile: activeProfile }) => {
 
   const fetchUsers = async () => {
     setLoading(true);
-    let query = supabase
-      .from('profiles')
-      .select('*')
-      .order('full_name');
-
-    if (!isSuperAdmin) {
-      query = query.eq('role', 'candidate');
+    try {
+      let queryBuilder = supabase
+        .from('profiles')
+        .select('*')
+        .order('full_name');
+        
+      if (!isSuperAdmin) {
+        queryBuilder = queryBuilder.eq('role', 'candidate');
+      }
+      
+      const { data, error } = await queryBuilder;
+      if (error) throw error;
+      setUsers(data || []);
+    } catch (error) {
+      console.error('Error fetching users:', error);
     }
-
-    const { data, error } = await query;
-    if (data) setUsers(data);
     setLoading(false);
   };
 
   const fetchExams = async () => {
-    const { data } = await supabase.from('exams').select('id, title').order('title');
-    if (data) setExams(data);
+    try {
+      const { data, error } = await supabase
+        .from('exams')
+        .select('id, title')
+        .order('title');
+      if (error) throw error;
+      setExams(data || []);
+    } catch (error) {
+      console.error('Error fetching exams:', error);
+    }
   };
 
   const handleToggleRole = async (targetUser) => {
@@ -62,26 +75,31 @@ const Users = ({ user, profile: activeProfile }) => {
     if (!isConfirmed) return;
 
     setTogglingId(targetUser.id);
-    const { error } = await supabase
-      .from('profiles')
-      .update({ role: newRole })
-      .eq('id', targetUser.id);
-
-    if (error) {
-      toast('Error changing role: ' + error.message, 'error');
-    } else {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ role: newRole })
+        .eq('id', targetUser.id);
+      if (error) throw error;
       toast(`User successfully updated to ${newRole}!`, 'success');
       fetchUsers();
+    } catch (error) {
+      toast('Error changing role: ' + error.message, 'error');
     }
     setTogglingId(null);
   };
 
   const handleToggleExamLock = async (u) => {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ is_exam_locked: !u.is_exam_locked })
-      .eq('id', u.id);
-    if (!error) fetchUsers();
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ is_exam_locked: !u.is_exam_locked })
+        .eq('id', u.id);
+      if (error) throw error;
+      fetchUsers();
+    } catch (error) {
+      console.error('Error updating exam lock:', error);
+    }
   };
 
   const handleDeleteUser = async (targetUser) => {
@@ -101,7 +119,7 @@ const Users = ({ user, profile: activeProfile }) => {
     try {
       setLoading(true);
       const { error } = await supabase.rpc('admin_delete_user', { target_user_id: targetUser.id });
-      if (error) throw new Error(error.message || 'Failed to delete user account.');
+      if (error) throw error;
       setUsers(users.filter(u => u.id !== targetUser.id));
       toast('User deleted successfully!', 'success');
     } catch (err) {

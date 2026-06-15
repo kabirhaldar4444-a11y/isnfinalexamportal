@@ -27,7 +27,7 @@ const AuthLayout = ({ children, title, subtitle }) => {
         {/* Footer branding */}
         <div className="mt-16 pt-8 border-t border-slate-100/50 flex flex-col items-center">
           <p className="text-[9px] font-black tracking-[0.4em] uppercase text-slate-200">
-            Powered by I-Successnode
+            Powered by iSuccessNode
           </p>
         </div>
       </div>
