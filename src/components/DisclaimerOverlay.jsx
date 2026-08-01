@@ -38,7 +38,7 @@ const DisclaimerOverlay = ({ user, profile }) => {
 
       if (error) throw error;
 
-      sessionStorage.setItem(`disclaimer_accepted_${userId}`, 'true');
+      sessionStorage.setItem('disclaimer_accepted_' + userId, 'true');
       setTimeout(() => {
         window.location.reload();
       }, 500);

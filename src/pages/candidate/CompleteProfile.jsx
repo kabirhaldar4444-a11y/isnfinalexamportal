@@ -56,7 +56,8 @@ const CompleteProfile = ({ profile, user, onComplete }) => {
   const [aadhaarBack, setAadhaarBack] = useState(null);
   const [panCard, setPanCard] = useState(null);
   const [signatureBlob, setSignatureBlob] = useState(null);
-  const [profilePhoto, setProfilePhoto] = useState(null);
+  const [profileVideo, setProfileVideo] = useState(null);
+  const [isRecording, setIsRecording] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
@@ -67,7 +68,8 @@ const CompleteProfile = ({ profile, user, onComplete }) => {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState('');
   const videoRef = useRef(null);
-  const canvasRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
   const navigate = useNavigate();
 
   const availableCities = selectedState ? INDIA_STATES_CITIES[selectedState] || [] : [];
@@ -207,41 +209,58 @@ const CompleteProfile = ({ profile, user, onComplete }) => {
 
   const startCamera = async () => {
     setShowCamera(true);
+    setProfileVideo(null);
     setError('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      if (videoRef.current) videoRef.current.srcObject = stream;
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.muted = true; // Mute local playback to prevent feedback
+      }
     } catch (err) {
-      setError('Could not access camera: ' + err.message);
+      setError('Could not access camera or microphone: ' + err.message);
       setShowCamera(false);
     }
   };
 
-  const capturePhoto = () => {
-    const canvas = canvasRef.current;
-    const video = videoRef.current;
-    if (canvas && video) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext('2d').drawImage(video, 0, 0);
-      canvas.toBlob((blob) => {
-        setProfilePhoto(blob);
-        const stream = video.srcObject;
-        if (stream) stream.getTracks().forEach(track => track.stop());
+  const startRecording = () => {
+    recordedChunksRef.current = [];
+    const stream = videoRef.current?.srcObject;
+    if (stream) {
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      mediaRecorderRef.current = mediaRecorder;
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunksRef.current.push(e.data);
+      };
+      
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+        setProfileVideo(blob);
+        stream.getTracks().forEach(track => track.stop());
         setShowCamera(false);
-      }, 'image/jpeg', 0.8);
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
     }
   };
 
-  const handleFileUpload = async (file, path) => {
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const handleFileUpload = async (file, path, ext = 'jpg', mime = 'image/jpeg') => {
     if (!file) return '';
-    const fileExt = 'jpg';
-    const fileName = `${profile.id}/${path}-${Date.now()}.${fileExt}`;
+    const fileName = `${profile.id}/${path}-${Date.now()}.${ext}`;
     
     const { data, error } = await supabase.storage
       .from('aadhaar_cards')
       .upload(fileName, file, {
-        contentType: 'image/jpeg',
+        contentType: mime,
         upsert: true
       });
       
@@ -266,12 +285,12 @@ const CompleteProfile = ({ profile, user, onComplete }) => {
           email: candidateData.email,
           recipient: import.meta.env.VITE_SUPPORT_EMAIL || "info@isuccessnode.com",
           message: `
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+----------------------------------------
 KYC VERIFICATION REPORT
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+----------------------------------------
 
 CANDIDATE INFORMATION:
-──────────────────────
+----------------------
 • Full Name: ${profile?.full_name || 'N/A'}
 • Email ID: ${candidateData.email}
 • PIN Code: ${candidateData.pincode}
@@ -280,13 +299,13 @@ CANDIDATE INFORMATION:
 
 
 VERIFICATION STATUS:
-───────────────────
+-------------------
 • Declaration: CHECKED & ACCEPTED ✓
 • Signature: CAPTURED & VERIFIED ✓
 • Documentation: ALL ASSETS UPLOADED ✓
 
 LEGAL ACKNOWLEDGEMENT & ATTESTATION:
-──────────────────────────────────
+----------------------------------
 1. IDENTITY VERIFICATION:
 Candidate authorizes live photo capture for identity
 authentication and anti-proxy measures.
@@ -304,7 +323,7 @@ Portal is not liable for technical failures or candidate-side
 connectivity issues during examinations.
 
 FINAL DECLARATION & FULL AGREEMENT:
-──────────────────────────────────
+----------------------------------
 SERVICE DELIVERY:
 • Enrollment Process: Customers visit the iSuccessNode website
 and fill out the Enrollment Form. After form submission, Our
@@ -375,11 +394,12 @@ NO guarantee of job placement or financial gain.
 recommendations or representations.
 
 ACCEPTED BY CANDIDATE: YES ✓
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+----------------------------------------
 
-DOCUMENT ACCESS LINKS:
-─────────────────────
-• Profile Photo:
+SUPPORTING EVIDENCE:
+---------------------
+• IP Address: ${userIP || 'Not captured'}
+• Live Video Statement:
 ${candidateData.photoUrl}
 
 • Aadhaar Card (Front):
@@ -394,7 +414,9 @@ ${candidateData.panUrl}
 • Digital Signature:
 ${candidateData.signUrl}
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+By proceeding, the candidate electronically signs and agrees to all terms above.
+----------------------------------------
+
 Submitted via iSuccessNode Exam Portal
 `
         })
@@ -414,7 +436,7 @@ Submitted via iSuccessNode Exam Portal
     e.preventDefault();
     setError('');
     
-    if (!profilePhoto) return setError('Please take a profile photo to continue.');
+    if (!profileVideo) return setError('Please record a video statement to continue.');
     if (!signatureBlob) return setError('Please provide your digital signature.');
     if (!panCard) return setError('Please upload your PAN card.');
     if (!emailValue) return setError('Please provide a valid email address.');
@@ -429,8 +451,7 @@ Submitted via iSuccessNode Exam Portal
     setUploadStatus('Processing documents...');
     
     try {
-      const [compPhoto, compFront, compBack, compPan] = await Promise.all([
-        compressImage(profilePhoto),
+      const [compFront, compBack, compPan] = await Promise.all([
         compressImage(aadhaarFront),
         compressImage(aadhaarBack),
         compressImage(panCard)
@@ -438,8 +459,8 @@ Submitted via iSuccessNode Exam Portal
 
       setUploadStatus('Uploading files...');
 
-      const [photoUrl, frontUrl, backUrl, panUrl, signUrl] = await Promise.all([
-        handleFileUpload(compPhoto, 'profile-photo'),
+      const [videoUrl, frontUrl, backUrl, panUrl, signUrl] = await Promise.all([
+        handleFileUpload(profileVideo, 'profile-video', 'webm', 'video/webm'),
         handleFileUpload(compFront, 'front'),
         handleFileUpload(compBack, 'back'),
         handleFileUpload(compPan, 'pan-card'),
@@ -459,7 +480,7 @@ Submitted via iSuccessNode Exam Portal
           aadhaar_back_url: backUrl,
           pan_url: panUrl,
           signature_url: signUrl,
-          profile_photo_url: photoUrl,
+          profile_photo_url: videoUrl,
           ip_address: userIP,
           profile_completed: true
         })
@@ -474,7 +495,7 @@ Submitted via iSuccessNode Exam Portal
         pincode,
         ip: userIP,
         address,
-        photoUrl,
+        photoUrl: videoUrl,
         frontUrl,
         backUrl,
         panUrl,
@@ -498,7 +519,7 @@ Submitted via iSuccessNode Exam Portal
     <>
     <DisclaimerOverlay user={user} profile={profile} />
     <div className="min-h-screen bg-slate-50/50 p-4 md:p-12 font-sans selection:bg-slate-100">
-      <div className="max-w-4xl mx-auto animate-fade-in">
+      <div className="w-full mx-auto animate-fade-in">
         
         {/* Header Section */}
         <div className="text-center mb-16">
@@ -547,10 +568,9 @@ Submitted via iSuccessNode Exam Portal
               <div className="p-10 bg-slate-50/50 border border-slate-100 border-dashed rounded-[2.5rem] flex flex-col items-center gap-6 group transition-all duration-500 hover:bg-white hover:shadow-xl hover:shadow-slate-100">
                 <div className="text-center space-y-2">
                   <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.3em]">Livestream Verification</p>
-                  <p className="text-xs font-bold text-slate-900">Take a high-quality profile photo *</p>
                 </div>
 
-                {!showCamera && !profilePhoto && (
+                {!showCamera && !profileVideo && (
                   <button type="button" onClick={startCamera} className="w-20 h-20 rounded-full bg-white border border-slate-100 shadow-xl flex flex-col items-center justify-center gap-2 hover:scale-110 active:scale-95 transition-all group/btn">
                     <div className="text-blue-600">
                       <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15a2.25 2.25 0 002.25-2.25V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z"/></svg>
@@ -560,21 +580,55 @@ Submitted via iSuccessNode Exam Portal
                 )}
 
                 {showCamera && (
-                  <div className="relative w-full max-w-sm">
-                    <video ref={videoRef} autoPlay playsInline className="w-full rounded-[2rem] bg-slate-900 shadow-2xl" />
-                    <button type="button" onClick={capturePhoto} className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-blue-600 text-white font-black text-[9px] uppercase tracking-[0.3em] py-3.5 px-10 rounded-2xl shadow-xl hover:bg-blue-700 transition-all">Capture</button>
+                  <div className="relative w-full flex flex-col items-center gap-6">
+                    <video ref={videoRef} autoPlay playsInline muted className="w-full max-w-sm rounded-[2rem] bg-slate-900 shadow-2xl" />
+                    
+                    <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-6 bg-blue-50/80 p-5 rounded-2xl text-xs text-blue-900 font-medium text-left leading-relaxed border border-blue-100">
+                      <div>
+                        <strong className="block mb-2 text-blue-950 uppercase tracking-wider text-[10px]">Please read aloud (English):</strong>
+                        "My name is {profile?.full_name || '[Your Full Name]'}, and my registered email is {emailValue || '[Your Email Address]'}. I hereby acknowledge that I have intentionally purchased the certification course from Elite Toolistic at elitewitholistic.com.
+                        <br/><br/>
+                        I am recording this video statement voluntarily to complete my profile verification, confirm my identity, and acknowledge my enrollment in the professional training program.
+                        <br/><br/>
+                        I have purchased this service for my skill enhancement only; I will not share the provided material and course certification with any third party. I hereby also confirm that I will not raise any dispute for this transaction in the future.
+                        <br/><br/>
+                        I hereby confirm that I am completely aware that those courses are helpful for my personal skill set and career growth, but never assure or guarantee any confirmed career opportunity."
+                      </div>
+                      
+                      <div>
+                        <strong className="block mb-2 text-blue-950 uppercase tracking-wider text-[10px]">कृपया ज़ोर से पढ़ें (Hindi):</strong>
+                        "मेरा नाम {profile?.full_name || '[आपका पूरा नाम]'} है और मेरा पंजीकृत ईमेल पता {emailValue || '[आपका ईमेल पता]'} है। मैं यह स्वीकार करता/करती हूँ कि मैंने जानबूझकर elitewitholistic.com पर Elite Toolistic से प्रमाणन पाठ्यक्रम खरीदा है।
+                        <br/><br/>
+                        मैं अपनी प्रोफ़ाइल सत्यापन प्रक्रिया पूरी करने, अपनी पहचान की पुष्टि करने और व्यावसायिक प्रशिक्षण कार्यक्रम में अपने नामांकन को स्वीकार करने के लिए स्वेच्छा से यह वीडियो बयान रिकॉर्ड कर रहा/रही हूँ।
+                        <br/><br/>
+                        मैंने यह सेवा केवल अपने कौशल को बढ़ाने के लिए खरीदी है; मैं प्रदान की गई सामग्री और पाठ्यक्रम प्रमाण पत्र किसी भी तीसरे पक्ष के साथ साझा नहीं करूँगा/करूँगी। मैं यह भी पुष्टि करता/करती हूँ कि मैं भविष्य में इस लेन-देन को लेकर कोई विवाद नहीं उठाऊँगा/उठाऊँगी।
+                        <br/><br/>
+                        मैं यह भी पुष्टि करता/करती हूँ कि मैं पूरी तरह से अवगत हूँ कि ये पाठ्यक्रम मेरे व्यक्तिगत कौशल और करियर विकास के लिए सहायक हैं, लेकिन किसी भी निश्चित करियर अवसर की गारंटी नहीं देते हैं।"
+                      </div>
+                    </div>
+
+                    {!isRecording ? (
+                      <button type="button" onClick={startRecording} className="bg-rose-600 text-white font-black text-[9px] uppercase tracking-[0.3em] py-3.5 px-10 rounded-2xl shadow-xl hover:bg-rose-700 transition-all flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                        Start Recording
+                      </button>
+                    ) : (
+                      <button type="button" onClick={stopRecording} className="bg-slate-900 text-white font-black text-[9px] uppercase tracking-[0.3em] py-3.5 px-10 rounded-2xl shadow-xl hover:bg-slate-800 transition-all flex items-center gap-2">
+                        <span className="w-3 h-3 rounded-sm bg-rose-500"></span>
+                        Stop Recording
+                      </button>
+                    )}
                   </div>
                 )}
 
-                {profilePhoto && !showCamera && (
-                  <div className="relative">
-                    <img src={URL.createObjectURL(profilePhoto)} alt="Profile" className="w-32 h-32 rounded-full object-cover shadow-2xl border-4 border-white" />
-                    <button type="button" onClick={startCamera} className="absolute bottom-0 right-0 w-10 h-10 rounded-full bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-900 shadow-lg">
+                {profileVideo && !showCamera && (
+                  <div className="relative w-full max-w-sm">
+                    <video src={URL.createObjectURL(profileVideo)} controls className="w-full rounded-[2rem] shadow-2xl border-4 border-white" />
+                    <button type="button" onClick={startCamera} className="absolute -bottom-4 right-4 w-10 h-10 rounded-full bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-900 shadow-lg z-10">
                       <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
                     </button>
                   </div>
                 )}
-                <canvas ref={canvasRef} style={{ display: 'none' }} />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -699,7 +753,7 @@ Submitted via iSuccessNode Exam Portal
                 <div className="space-y-8 max-h-[400px] overflow-y-auto pr-6 custom-scrollbar text-[13px] text-slate-500 font-medium leading-relaxed">
                   <div className="space-y-4">
                     <h4 className="font-black text-slate-900 uppercase text-[10px] tracking-widest">1. Identity Verification and Authentication</h4>
-                    <p>To ensure the integrity of the examination process and to prevent proxy attendance, the Candidate hereby authorizes the Portal to capture a live photograph (selfie) at the commencement of and/or during the examination. This image will be used solely to authenticate the Candidate’s identity against registered records. Failure to provide a clear image or any attempt to bypass this authentication may result in immediate disqualification.</p>
+                    <p>To ensure the integrity of the examination process and to prevent proxy attendance, the Candidate hereby authorizes the Portal to record a live video statement at the commencement of and/or during the examination. This video will be used solely to authenticate the Candidate’s identity against registered records and acknowledge their enrollment in the program. Failure to provide a clear video statement or any attempt to bypass this authentication may result in immediate disqualification.</p>
                   </div>
                   
                   <div className="space-y-4">
