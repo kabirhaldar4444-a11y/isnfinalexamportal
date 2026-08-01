@@ -586,24 +586,20 @@ Submitted via iSuccessNode Exam Portal
                     <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-6 bg-blue-50/80 p-5 rounded-2xl text-xs text-blue-900 font-medium text-left leading-relaxed border border-blue-100">
                       <div>
                         <strong className="block mb-2 text-blue-950 uppercase tracking-wider text-[10px]">Please read aloud (English):</strong>
-                        "My name is {profile?.full_name || '[Your Full Name]'}, and my registered email is {emailValue || '[Your Email Address]'}. I hereby acknowledge that I have intentionally purchased the certification course from Elite Toolistic at elitewitholistic.com.
+                        "My name is {profile?.full_name || '[Full Name]'} and my registered email address is {emailValue || '[Email Address]'}. I voluntarily recorded this video statement to verify my profile, confirm my identity, and acknowledge my enrollment in Elite Toolistic's professional training program (available at elitetoolistic.com).
                         <br/><br/>
-                        I am recording this video statement voluntarily to complete my profile verification, confirm my identity, and acknowledge my enrollment in the professional training program.
+                        I purchased this course for personal skill enhancement, professional development, and career growth. I fully accept and understand that Elite Toolistic is only an educational skills-based course training provider and never offers a job promise, job placement assurance, or particular career assurances upon course completion.
                         <br/><br/>
-                        I have purchased this service for my skill enhancement only; I will not share the provided material and course certification with any third party. I hereby also confirm that I will not raise any dispute for this transaction in the future.
-                        <br/><br/>
-                        I hereby confirm that I am completely aware that those courses are helpful for my personal skill set and career growth, but never assure or guarantee any confirmed career opportunity."
+                        Furthermore, I certify that I will not file any chargebacks or complaints regarding this transaction in the future. I also promise not to share or distribute any copyrighted course materials supplied to me throughout this program. &quot;This statement is made freely, knowingly, and without pressure.&quot;"
                       </div>
                       
                       <div>
                         <strong className="block mb-2 text-blue-950 uppercase tracking-wider text-[10px]">कृपया ज़ोर से पढ़ें (Hindi):</strong>
-                        "मेरा नाम {profile?.full_name || '[आपका पूरा नाम]'} है और मेरा पंजीकृत ईमेल पता {emailValue || '[आपका ईमेल पता]'} है। मैं यह स्वीकार करता/करती हूँ कि मैंने जानबूझकर elitewitholistic.com पर Elite Toolistic से प्रमाणन पाठ्यक्रम खरीदा है।
+                        "मेरा नाम {profile?.full_name || '[पूरा नाम]'} है और मेरा रजिस्टर्ड ईमेल एड्रेस {emailValue || '[ईमेल एड्रेस]'} है। मैंने अपनी प्रोफ़ाइल को वेरिफ़ाई करने, अपनी पहचान कन्फ़र्म करने और Elite Toolistic के प्रोफ़ेशनल ट्रेनिंग प्रोग्राम (जो elitetoolistic.com पर उपलब्ध है) में अपने एनरोलमेंट को स्वीकार करने के लिए स्वेच्छा से यह वीडियो स्टेटमेंट रिकॉर्ड किया है।
                         <br/><br/>
-                        मैं अपनी प्रोफ़ाइल सत्यापन प्रक्रिया पूरी करने, अपनी पहचान की पुष्टि करने और व्यावसायिक प्रशिक्षण कार्यक्रम में अपने नामांकन को स्वीकार करने के लिए स्वेच्छा से यह वीडियो बयान रिकॉर्ड कर रहा/रही हूँ।
+                        मैंने यह कोर्स अपनी पर्सनल स्किल को बेहतर बनाने, प्रोफ़ेशनल डेवलपमेंट और करियर में आगे बढ़ने के लिए खरीदा है। मैं पूरी तरह से स्वीकार करता हूँ और समझता हूँ कि Elite Toolistic केवल एक एजुकेशनल स्किल-बेस्ड कोर्स ट्रेनिंग प्रोवाइडर है और कोर्स पूरा होने पर कभी भी नौकरी का वादा, नौकरी मिलने की गारंटी या किसी खास करियर की गारंटी नहीं देता है।
                         <br/><br/>
-                        मैंने यह सेवा केवल अपने कौशल को बढ़ाने के लिए खरीदी है; मैं प्रदान की गई सामग्री और पाठ्यक्रम प्रमाण पत्र किसी भी तीसरे पक्ष के साथ साझा नहीं करूँगा/करूँगी। मैं यह भी पुष्टि करता/करती हूँ कि मैं भविष्य में इस लेन-देन को लेकर कोई विवाद नहीं उठाऊँगा/उठाऊँगी।
-                        <br/><br/>
-                        मैं यह भी पुष्टि करता/करती हूँ कि मैं पूरी तरह से अवगत हूँ कि ये पाठ्यक्रम मेरे व्यक्तिगत कौशल और करियर विकास के लिए सहायक हैं, लेकिन किसी भी निश्चित करियर अवसर की गारंटी नहीं देते हैं।"
+                        इसके अलावा, मैं यह सर्टिफ़ाई करता हूँ कि मैं भविष्य में इस ट्रांज़ैक्शन के संबंध में कोई चार्जबैक या शिकायत नहीं करूँगा। मैं यह भी वादा करता हूँ कि इस प्रोग्राम के दौरान मुझे दिए गए किसी भी कॉपीराइटेड कोर्स मटीरियल को शेयर या डिस्ट्रीब्यूट नहीं करूँगा। &quot;यह स्टेटमेंट बिना किसी दबाव के, पूरी जानकारी के साथ और अपनी मर्ज़ी से दिया जा रहा है।&quot;"
                       </div>
                     </div>
 
